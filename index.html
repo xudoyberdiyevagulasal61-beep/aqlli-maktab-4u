@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AQLLI MAKTAB 4U</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef5ff;color:#183153}
+header{background:linear-gradient(135deg,#1248ac,#00a99d);color:white;text-align:center;padding:30px 15px}
+h1{font-size:30px;margin:10px}
+nav{text-align:center;padding:12px;background:white}
+button{border:0;border-radius:12px;padding:12px;margin:4px;background:#145dcc;color:white;font-size:16px;cursor:pointer}
+main{max-width:1000px;margin:auto;padding:15px}
+.menu{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{background:white;border-radius:18px;padding:20px 8px;text-align:center;box-shadow:0 4px 12px #ccd9ef;cursor:pointer}
+.tile span{display:block;font-size:38px;margin-bottom:10px}
+.tile:hover{background:#dcf5ff}
+#panel{background:white;padding:20px;border-radius:18px;margin-top:20px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
+a{color:#145dcc}
+footer{text-align:center;padding:25px;color:#526580}
+</style>
+</head>
+<body>
+<header>
+<div style="font-size:55px">📚</div>
+<h1>AQLLI MAKTAB 4U</h1>
+<p id="slogan"></p>
+</header>
+<nav>
+<button onclick="change(0)">🇺🇿 O‘zbek</button>
+<button onclick="change(1)">🇷🇺 Русский</button>
+<button onclick="change(2)">🇬🇧 English</button>
+</nav>
+<main>
+<div class="menu" id="menu"></div>
+<section id="panel" hidden></section>
+</main>
+<footer>
+<p>© 2026 AQLLI MAKTAB 4U</p>
+<p>Автор: Худойбердиева Гуласал Азамовна</p>
+</footer>
+<script>
+let lang=1;
+const icons=['📚','🎓','📝','👩‍🏫','📒','🏆','📅','🎮','🎨','👨‍👩‍👧','🔊','🇺🇿'];
+const names=[
+['QR kutubxona','Elektron darslar','Testlar','O‘qituvchi yordamchisi','Elektron jurnal','Portfolio','Taqvim','AQLLI BOLAJON','IJODKOR BOLAJON','Ota-onalar kabineti','So‘zlar olami','Mening Vatanim'],
+['QR-библиотека','Электронные уроки','Интерактивные тесты','Помощник учителя','Электронный журнал','Портфолио','Календарь и расписание','Обучающие игры','Раскраски и задания','Кабинет родителей','Говорящий словарь','Моя Родина'],
+['QR Library','Digital Lessons','Interactive Tests','Teacher Assistant','Class Register','Portfolio','Calendar','Learning Games','Creative Activities','Parent Cabinet','Talking Dictionary','My Homeland']
+];
+function change(n){
+lang=n;
+document.getElementById('slogan').textContent=['Bilim sari aqlli qadam!','Умный шаг к знаниям!','A smart step towards knowledge!'][n];
+document.getElementById('menu').innerHTML=names[n].map((t,i)=>`<div class="tile" onclick="show(${i})"><span>${icons[i]}</span><b>${t}</b></div>`).join('');
+document.getElementById('panel').hidden=true;
+}
+function show(i){
+let p=document.getElementById('panel');
+p.hidden=false;
+let content='';
+if(i===0)content='<p>Электронные книги и аудиокниги</p><a href="https://mutolaa.com" target="_blank">📚 Mutolaa</a>';
+if(i===1)content='<select><option>1 класс</option><option>2 класс</option><option>3 класс</option><option>4 класс</option></select><p>Русский язык: имя существительное обозначает предмет и отвечает на вопросы кто? что?</p>';
+if(i===2||i===7)content='<h3>Сколько будет 7 × 3?</h3><button onclick="check(false)">18</button><button onclick="check(true)">21</button><button onclick="check(false)">24</button><p id="result"></p>';
+if(i===3)content='<textarea id="entry" placeholder="Тема и план урока"></textarea><button onclick="save(3)">Сохранить</button>';
+if(i===4)content='<textarea id="entry" placeholder="Ученики и оценки"></textarea><button onclick="save(4)">Сохранить</button>';
+if(i===5)content='<textarea id="entry" placeholder="Достижения и проекты"></textarea><button onclick="save(5)">Сохранить</button>';
+if(i===6)content='<input type="date" id="day"><textarea id="entry" placeholder="Расписание и мероприятия"></textarea><button onclick="save(6)">Сохранить</button>';
+if(i===8)content='<p>Нарисуй цветок, солнце и дом. Раскрась их любимыми цветами.</p><div style="font-size:65px">🌼☀️🏠</div>';
+if(i===9)content='<textarea id="entry" placeholder="Заметки родителя"></textarea><button onclick="save(9)">Сохранить</button>';
+if(i===10)content=['Kitob|Книга|Book','Maktab|Школа|School','Quyosh|Солнце|Sun','Olma|Яблоко|Apple','Oila|Семья|Family'].map(w=>{let a=w.split('|');return '<p>'+a.map((s,j)=>`<button onclick="speak('${s}',${j})">${s} 🔊</button>`).join('')+'</p>'}).join('');
+if(i===11)content='<h2>🇺🇿 O‘zbekiston</h2><p>Столица — Ташкент.</p><p>Узбекистан — наша Родина, страна богатой культуры и великих учёных.</p>';
+p.innerHTML='<h2>'+icons[i]+' '+names[lang][i]+'</h2>'+content;
+let e=document.getElementById('entry');
+if(e)e.value=localStorage.getItem('aqlli'+i)||'';
+p.scrollIntoView({behavior:'smooth'});
+}
+function check(ok){
+document.getElementById('result').textContent=ok?'🎉 Молодец! Правильно!':'Попробуй ещё раз!';
+}
+function save(i){
+localStorage.setItem('aqlli'+i,document.getElementById('entry').value);
+alert('Сохранено!');
+}
+function speak(word,i){
+if('speechSynthesis' in window){
+let u=new SpeechSynthesisUtterance(word);
+u.lang=['uz-UZ','ru-RU','en-US'][i];
+speechSynthesis.speak(u);
+}
+}
+change(1);
+</script>
+</body>
+</html>
+
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AQLLI MAKTAB 4U</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef5ff;color:#183153}
+header{background:linear-gradient(135deg,#1248ac,#00a99d);color:white;text-align:center;padding:30px 15px}
+h1{font-size:30px;margin:10px}
+nav{text-align:center;padding:12px;background:white}
+button{border:0;border-radius:12px;padding:12px;margin:4px;background:#145dcc;color:white;font-size:16px;cursor:pointer}
+main{max-width:1000px;margin:auto;padding:15px}
+.menu{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{background:white;border-radius:18px;padding:20px 8px;text-align:center;box-shadow:0 4px 12px #ccd9ef;cursor:pointer}
+.tile span{display:block;font-size:38px;margin-bottom:10px}
+.tile:hover{background:#dcf5ff}
+#panel{background:white;padding:20px;border-radius:18px;margin-top:20px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
+a{color:#145dcc}
+footer{text-align:center;padding:25px;color:#526580}
+</style>
+</head>
+<body>
+<header>
+<div style="font-size:55px">📚</div>
+<h1>AQLLI MAKTAB 4U</h1>
+<p id="slogan"></p>
+</header>
+<nav>
+<button onclick="change(0)">🇺🇿 O‘zbek</button>
+<button onclick="change(1)">🇷🇺 Русский</button>
+<button onclick="change(2)">🇬🇧 English</button>
+</nav>
+<main>
+<div class="menu" id="menu"></div>
+<section id="panel" hidden></section>
+</main>
+<footer>
+<p>© 2026 AQLLI MAKTAB 4U</p>
+<p>Автор: Худойбердиева Гуласал Азамовна</p>
+</footer>
+<script>
+let lang=1;
+const icons=['📚','🎓','📝','👩‍🏫','📒','🏆','📅','🎮','🎨','👨‍👩‍👧','🔊','🇺🇿'];
+const names=[
+['QR kutubxona','Elektron darslar','Testlar','O‘qituvchi yordamchisi','Elektron jurnal','Portfolio','Taqvim','AQLLI BOLAJON','IJODKOR BOLAJON','Ota-onalar kabineti','So‘zlar olami','Mening Vatanim'],
+['QR-библиотека','Электронные уроки','Интерактивные тесты','Помощник учителя','Электронный журнал','Портфолио','Календарь и расписание','Обучающие игры','Раскраски и задания','Кабинет родителей','Говорящий словарь','Моя Родина'],
+['QR Library','Digital Lessons','Interactive Tests','Teacher Assistant','Class Register','Portfolio','Calendar','Learning Games','Creative Activities','Parent Cabinet','Talking Dictionary','My Homeland']
+];
+function change(n){
+lang=n;
+document.getElementById('slogan').textContent=['Bilim sari aqlli qadam!','Умный шаг к знаниям!','A smart step towards knowledge!'][n];
+document.getElementById('menu').innerHTML=names[n].map((t,i)=>`<div class="tile" onclick="show(${i})"><span>${icons[i]}</span><b>${t}</b></div>`).join('');
+document.getElementById('panel').hidden=true;
+}
+function show(i){
+let p=document.getElementById('panel');
+p.hidden=false;
+let content='';
+if(i===0)content='<p>Электронные книги и аудиокниги</p><a href="https://mutolaa.com" target="_blank">📚 Mutolaa</a>';
+if(i===1)content='<select><option>1 класс</option><option>2 класс</option><option>3 класс</option><option>4 класс</option></select><p>Русский язык: имя существительное обозначает предмет и отвечает на вопросы кто? что?</p>';
+if(i===2||i===7)content='<h3>Сколько будет 7 × 3?</h3><button onclick="check(false)">18</button><button onclick="check(true)">21</button><button onclick="check(false)">24</button><p id="result"></p>';
+if(i===3)content='<textarea id="entry" placeholder="Тема и план урока"></textarea><button onclick="save(3)">Сохранить</button>';
+if(i===4)content='<textarea id="entry" placeholder="Ученики и оценки"></textarea><button onclick="save(4)">Сохранить</button>';
+if(i===5)content='<textarea id="entry" placeholder="Достижения и проекты"></textarea><button onclick="save(5)">Сохранить</button>';
+if(i===6)content='<input type="date" id="day"><textarea id="entry" placeholder="Расписание и мероприятия"></textarea><button onclick="save(6)">Сохранить</button>';
+if(i===8)content='<p>Нарисуй цветок, солнце и дом. Раскрась их любимыми цветами.</p><div style="font-size:65px">🌼☀️🏠</div>';
+if(i===9)content='<textarea id="entry" placeholder="Заметки родителя"></textarea><button onclick="save(9)">Сохранить</button>';
+if(i===10)content=['Kitob|Книга|Book','Maktab|Школа|School','Quyosh|Солнце|Sun','Olma|Яблоко|Apple','Oila|Семья|Family'].map(w=>{let a=w.split('|');return '<p>'+a.map((s,j)=>`<button onclick="speak('${s}',${j})">${s} 🔊</button>`).join('')+'</p>'}).join('');
+if(i===11)content='<h2>🇺🇿 O‘zbekiston</h2><p>Столица — Ташкент.</p><p>Узбекистан — наша Родина, страна богатой культуры и великих учёных.</p>';
+p.innerHTML='<h2>'+icons[i]+' '+names[lang][i]+'</h2>'+content;
+let e=document.getElementById('entry');
+if(e)e.value=localStorage.getItem('aqlli'+i)||'';
+p.scrollIntoView({behavior:'smooth'});
+}
+function check(ok){
+document.getElementById('result').textContent=ok?'🎉 Молодец! Правильно!':'Попробуй ещё раз!';
+}
+function save(i){
+localStorage.setItem('aqlli'+i,document.getElementById('entry').value);
+alert('Сохранено!');
+}
+function speak(word,i){
+if('speechSynthesis' in window){
+let u=new SpeechSynthesisUtterance(word);
+u.lang=['uz-UZ','ru-RU','en-US'][i];
+speechSynthesis.speak(u);
+}
+}
+change(1);
+</script>
+</body>
+</html>
