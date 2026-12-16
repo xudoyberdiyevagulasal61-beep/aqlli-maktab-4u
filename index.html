@@ -1,7 +1,15 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-
+<script>
+function speak(text, lang = 'ru-RU') {
+  window.speechSynthesis.cancel();
+  const msg = new SpeechSynthesisUtterance(text);
+  msg.lang = lang;
+  msg.rate = 0.85;
+  window.speechSynthesis.speak(msg);
+}
+</script>
 
 
 
