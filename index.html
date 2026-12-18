@@ -59,8 +59,8 @@ $('lessonContent').innerHTML=`<h2>📖 ${t[lang]}</h2><h3>${L('Qoida','Объя�
 function checkLesson(n,i){
 let norm=s=>s.trim().toLowerCase().replace(/[‘’ʻʼ']/g,"'").replace(/ё/g,'е');
 let a=norm($('lessonAnswer').value);
-let b=norm(lessons[n-1][i][9+lang]);
-$('lessonResult').textContent=a===b?L('✅ Barakalla!','✅ Молодец! Правильно!','✅ Well done!'):L('❌ Yana urinib ko‘ring','❌ Попробуй ещё раз','❌ Try again');
+let b=norm(lessons[n-1][i][9+[1,0,2][lang]]);
+let k=[1,0,2][lang];$('lessonContent').innerHTML=`<h2>📖 ${t[k]}</h2><h3>${L('Qoida','Объяснение','Explanation')}</h3><p>${t[3+k]}</p><h3>✏️ ${L('Topshiriq','Задание','Exercise')}</h3><p>${t[6+k]}</p><input id="lessonAnswer" placeholder="${L('Javob','Ваш ответ','Your answer')}"><button onclick="checkLesson(${n},${i})">${L('Tekshirish','Проверить','Check')}</button><button onclick="speak(document.getElementById('lessonContent').innerText)">🔊</button><p id="lessonResult" role="status"></p>`;
 }
 
 function save(i){try{localStorage.setItem('aqlli'+i,$('entry').value);if($('day'))localStorage.setItem('aqlliDay',$('day').value);$('status').textContent=L('Saqlandi','Сохранено','Saved')}catch(e){$('status').textContent=L('Saqlanmadi','Не удалось сохранить','Could not save')}}
