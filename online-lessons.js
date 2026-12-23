@@ -104,3 +104,137 @@ library=function(){addStyle();const content=node('content');content.replaceChild
  let langFilter=create('select');langFilter.id='qrLanguage84';for(let [v,t] of [['all',tr('Все языки','Barcha tillar','All languages')],['uz','O‘zbekcha'],['ru','Русский']]){let o=create('option',null,t);o.value=v;langFilter.append(o)}make(tr('Язык книги','Kitob tili','Book language'),langFilter);
  let cat=create('select');cat.id='qrCategory84';for(let [v,t] of [['reading',tr('Дети и подростки','Bolalar va o‘smirlar','Children & teens')],['all',tr('Вся коллекция','Barcha kitoblar','Entire collection')],...Object.entries(labels).map(([k,f])=>[k,f()])]){let o=create('option',null,t);o.value=v;cat.append(o)}make(tr('Раздел','Bo‘lim','Collection'),cat);panel.append(controls);let count=create('p');count.id='qrCount84';count.setAttribute('role','status');panel.append(count);let list=create('div','qrGrid84');list.id='qrBooks84';panel.append(list);panel.append(create('p',null,'QR kutubxona muallifi: Xudoyberdiyeva Gulasal Aʼzamovna'));content.append(panel);search.oninput=render;langFilter.onchange=render;cat.onchange=render;render()};
 })();
+
+/* Secure cloud classroom v1 — existing Supabase RLS is authoritative. */
+(()=>{
+'use strict';
+const BASE='https://lydmqlcgjgowpkzxicuz.supabase.co';
+const KEY='sb_publishable_lEaptY8DMsawR7ldeRZCBw_BPF1Wb-I';
+let session=null, members=[], cloudId=null, cloudAssignment=null, activeStudentId=null;
+const by=id=>document.getElementById(id);
+const elt=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
+const btn=(text,fn)=>{const b=elt('button',text);b.type='button';b.onclick=fn;return b};
+const status=(n,msg)=>{if(n)n.textContent=msg};
+const member=(cls,role)=>members.find(m=>m.class_code===cls&&m.member_role===role);
+const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+async function api(path,{method='GET',body,prefer,unauth=false}={}){
+ const headers={apikey:KEY,'Content-Type':'application/json'};
+ if(!unauth){if(!session)throw Error('Сначала войдите в аккаунт.');headers.Authorization='Bearer '+session.access_token}
+ if(prefer)headers.Prefer=prefer;
+ let res;
+ try{res=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)})}
+ catch(e){throw Error('Нет связи с базой. Проверьте интернет и повторите попытку.')}
+ if(!res.ok){if(res.status===401&&!unauth){session=null;members=[];throw Error('Срок входа истёк. Откройте кабинет заново и войдите.')}if(unauth)throw Error('Неверный логин или пароль, либо вход временно недоступен.');throw Error('База не приняла запрос ('+res.status+'). Проверьте права доступа и повторите.')}
+ const raw=await res.text();return raw?JSON.parse(raw):null;
+}
+const rest=(table,query='',opts={})=>api('/rest/v1/'+table+(query?'?'+query:''),opts);
+async function login(email,password){
+ const s=await api('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},unauth:true});
+ session=s;
+ try{members=await rest('class_members','select=class_code,member_role,student_code');if(!members.length)throw Error('Аккаунт ещё не включён в класс. Обратитесь к учителю.')}
+ catch(e){session=null;members=[];throw e}
+}
+function logout(){session=null;members=[];cloudId=null;ocOpen54('student')}
+function authBox(role,after){
+ const box=elt('div');box.className='ocBox';box.append(elt('h3',role==='teacher'?'Вход учителя':'Вход ученика'));
+ const email=elt('input');email.type='email';email.placeholder='Электронная почта';email.autocomplete='username';
+ const pass=elt('input');pass.type='password';pass.placeholder='Пароль';pass.autocomplete='current-password';
+ const st=elt('p');st.setAttribute('role','status');
+ const b=btn('Войти',async()=>{b.disabled=true;status(st,'Входим…');try{await login(email.value.trim(),pass.value);pass.value='';if(!members.some(m=>m.member_role===role)){session=null;members=[];throw Error('У этого аккаунта нет прав для данного кабинета.')}await after()}catch(e){status(st,e.message)}finally{b.disabled=false}});
+ box.append(email,pass,b,st);return box;
+}
+function appendLogout(box){box.append(btn('Выйти из аккаунта',logout))}
+function assignmentId(){
+ try{if(location.hash.startsWith('#lesson=')){const a=JSON.parse(decodeURIComponent(location.hash.slice(8)));if(uuid(a.cloudId))return a.cloudId}}catch{}
+ return null;
+}
+const oldTeacher=ocTeacher54,oldMake=ocMake54,oldStudent=ocStudent54,oldResult=ocResult54;
+ocTeacher54=function(){
+ const root=by('ocContent');if(!root)return;
+ if(!session||!members.some(x=>x.member_role==='teacher')){root.replaceChildren(authBox('teacher',()=>ocTeacher54()));return}
+ oldTeacher();
+ const allowed=members.filter(x=>x.member_role==='teacher').map(x=>x.class_code[0]);
+ const select=by('ocGrade');for(const opt of Array.from(select.options))if(!allowed.includes(opt.value))opt.remove();
+ const banner=elt('div');banner.className='ocBox';banner.append(elt('h3','Кабинет учителя'),elt('p','Вы вошли. Уроки и ответы сохраняются в защищённой базе.'));appendLogout(banner);root.prepend(banner);
+ const inbox=elt('div');inbox.className='ocBox';inbox.id='cloudInbox';root.append(inbox);renderInbox();
+};
+ocMake54=async function(){
+ if(!session||!member(by('ocGrade')?.value+'Г','teacher'))return;
+ oldMake();
+ const link=by('ocLink'),message=by('ocMessage'),st=by('ocTeacherStatus');
+ if(!link||!message||!ocAssignment54||st.textContent!=='Урок подготовлен.')return;
+ const a={...ocAssignment54};const share=by('ocShare');share.hidden=true;
+ const makeButton=Array.from(by('ocContent').querySelectorAll('button')).find(b=>b.textContent==='Подготовить объявление и ссылку');
+ if(makeButton)makeButton.disabled=true;status(st,'Сохраняем урок…');
+ try{
+ const when=a.date?new Date(a.date+'T'+(a.time||'09:00')+':00+05:00').toISOString():new Date().toISOString();
+ const rows=await rest('assignments','select=id',{method:'POST',prefer:'return=representation',body:{class_code:a.grade+'Г',subject:a.subject,topic:a.topic,task:a.task,scheduled_at:when}});
+ cloudId=rows[0].id;cloudAssignment=ocAssignment54;const href=ocLink54({...a,cloudId});link.value=href;
+ message.value=message.value.replace(/Открыть задание: [^\n]+/,'Открыть задание: '+href).replace('Ответ отправьте учителю в личный чат.','Войдите в аккаунт ученика и нажмите «Отправить учителю».');
+ share.hidden=false;status(st,'Урок сохранён. Можно отправить ссылку родителям.');renderInbox();
+ }catch(e){status(st,e.message);share.hidden=true}finally{if(makeButton)makeButton.disabled=false}
+};
+async function renderInbox(){
+ const root=by('cloudInbox');if(!root||!session)return;
+ root.replaceChildren(elt('h3','Работы учеников'));const list=elt('div'),out=elt('p');out.setAttribute('role','status');root.append(btn('Обновить работы',renderInbox),out,list);status(out,'Загрузка…');
+ try{
+ const classes=members.filter(m=>m.member_role==='teacher').map(m=>m.class_code);
+ const [assignments,submissions,reviews]=await Promise.all([rest('assignments','select=id,class_code,subject,topic,scheduled_at&order=created_at.desc'),rest('submissions','select=id,assignment_id,class_code,student_code,answer,submitted_at&order=submitted_at.desc'),rest('reviews','select=submission_id,grade,comment')]);
+ if(!root.isConnected)return;
+ const a=assignments.filter(x=>classes.includes(x.class_code)),s=submissions.filter(x=>classes.includes(x.class_code));
+ status(out,'Уроков: '+a.length+' · Работ: '+s.length);
+ for(const lesson of a){
+ const group=elt('section');group.className='ocBox';group.append(elt('h4',lesson.class_code+' · '+lesson.subject+' · '+lesson.topic));
+ const entries=s.filter(x=>x.assignment_id===lesson.id);
+ if(!entries.length)group.append(elt('p','Пока нет ответов.'));
+ for(const row of entries){
+ const item=elt('div');item.className='ocBox';item.append(elt('strong','Код ученика: '+row.student_code),elt('p',row.answer));
+ const prior=reviews.find(x=>x.submission_id===row.id),grade=elt('select');let saved=!!prior;
+ for(let i=1;i<=5;i++){const o=elt('option',String(i));o.value=String(i);grade.append(o)}grade.value=String(prior?.grade||5);
+ const comment=elt('textarea');comment.placeholder='Комментарий учителя';comment.maxLength=4000;comment.value=prior?.comment||'';
+ const rs=elt('p');rs.setAttribute('role','status');if(prior)rs.textContent='Оценка сохранена: '+prior.grade;
+ const save=btn('Сохранить оценку',async()=>{save.disabled=true;try{const data={grade:Number(grade.value),comment:comment.value};if(saved){const changed=await rest('reviews','submission_id=eq.'+row.id+'&select=submission_id',{method:'PATCH',prefer:'return=representation',body:{...data,graded_at:new Date().toISOString()}});if(!changed?.length)throw Error('Нет прав изменить оценку.')}else{await rest('reviews','',{method:'POST',prefer:'return=minimal',body:{submission_id:row.id,...data}});saved=true}status(rs,'Оценка сохранена: '+grade.value)}catch(e){status(rs,e.message)}finally{save.disabled=false}});
+ item.append(elt('label','Оценка'),grade,comment,save,rs);group.append(item);
+ }
+ list.append(group);
+ }
+ if(!a.length)list.append(elt('p','Создайте первый онлайн-урок.'));
+ }catch(e){status(out,e.message)}
+}
+ocStudent54=function(a){
+ oldStudent(a);
+ const root=by('ocContent');if(!root)return;
+ if(!a){activeStudentId=null;return;}
+ const shared=ocRead54();const id=(a===cloudAssignment?cloudId:null)||(shared&&a.grade===shared.grade&&a.topic===shared.topic&&a.subject===shared.subject&&a.task===shared.task?assignmentId():null);activeStudentId=id;
+ if(!id)return;
+ const code=by('ocCode'),target=by('ocResultBox');if(!code||!target)return;
+ const box=elt('div');box.className='ocBox';target.before(box);
+ function setup(){
+ if(!session||!member(a.grade+'Г','student')){box.replaceChildren(authBox('student',setup));return}
+ const m=member(a.grade+'Г','student');code.value=m.student_code||'';code.readOnly=true;
+ box.replaceChildren(elt('p','Вход выполнен. Код: '+m.student_code));appendLogout(box);
+ const b=btn('Отправить учителю',async()=>{
+ const ans=by('ocAnswer').value.trim(),st=by('ocStudentStatus');
+ if(!ans){status(st,'Сначала напиши ответ.');return}
+ b.disabled=true;status(st,'Отправляем…');
+ try{
+ const lessons=await rest('assignments','select=id,class_code,topic,subject,task,is_open&id=eq.'+id);
+ const l=lessons[0];if(!l||!l.is_open||l.class_code!==a.grade+'Г')throw Error('Урок закрыт или недоступен.');
+ if(l.topic!==a.topic||l.subject!==a.subject||l.task!==a.task)throw Error('Задание в ссылке отличается от сохранённого урока. Попроси новую ссылку.');
+ await rest('submissions','',{method:'POST',prefer:'return=minimal',body:{assignment_id:id,class_code:l.class_code,student_code:m.student_code,answer:ans}});
+ status(st,'Ответ успешно отправлен учителю!');await myWork();
+ }catch(e){status(st,e.message)}finally{b.disabled=false}
+ });
+ const results=elt('div');box.append(b,btn('Проверить оценку',myWork),results);
+ async function myWork(){try{const rows=await rest('submissions','select=id,answer,submitted_at&assignment_id=eq.'+id+'&order=submitted_at.desc');const rev=await rest('reviews','select=submission_id,grade,comment');results.replaceChildren();for(const work of rows){const r=rev.find(x=>x.submission_id===work.id);results.append(elt('p',r?'Оценка: '+r.grade+(r.comment?' · '+r.comment:''):'Работа отправлена. Ожидает проверки.'))}}catch(e){results.textContent=e.message}}
+ myWork();
+ }
+ setup();
+};
+ocResult54=function(){
+ oldResult();
+ const id=activeStudentId;if(id&&by('ocResultBox')?.querySelector('.ocNotice'))by('ocResultBox').querySelector('.ocNotice').textContent='Ответ подготовлен. Чтобы учитель получил работу, нажми «Отправить учителю» выше.';
+};
+// Initial shared-link rendering occurred before this script loaded.
+if(assignmentId()&&ocRead54()){ocAssignment54=ocRead54();ocOpen54('student')}
+})();
