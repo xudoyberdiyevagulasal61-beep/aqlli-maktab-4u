@@ -143,6 +143,31 @@ function authBox(role,after){
  const b=btn('Войти',async()=>{b.disabled=true;status(st,'Входим…');try{await login(email.value.trim(),pass.value);pass.value='';if(!members.some(m=>m.member_role===role)){session=null;members=[];throw Error('У этого аккаунта нет прав для данного кабинета.')}await after()}catch(e){status(st,e.message)}finally{b.disabled=false}});
  box.append(email,pass,b,st);return box;
 }
+function codePanel(){
+ const box=elt('div');box.className='ocBox';box.append(elt('h3','Индивидуальные коды учеников'),elt('p','Выберите класс и придумайте номер (например, 2G-01). Выданный личный код передайте только этому ученику. Сохраните его: повторно он не отображается.'));
+ const cls=elt('select');for(const m of members.filter(m=>m.member_role==='teacher')){const o=elt('option',m.class_code);o.value=m.class_code;cls.append(o)}
+ const number=elt('input');number.placeholder='Номер ученика, например 2G-01';number.maxLength=30;
+ const out=elt('p');out.setAttribute('role','status');const result=elt('input');result.readOnly=true;result.hidden=true;
+ const copy=btn('Копировать личный код',()=>{result.focus();result.select();if(navigator.clipboard)navigator.clipboard.writeText(result.value).then(()=>status(out,'Код скопирован.')).catch(()=>status(out,'Код выделен, скопируйте вручную.'));else status(out,'Код выделен, скопируйте вручную.')});copy.hidden=true;
+ const issue=btn('Выдать личный код',async()=>{
+ const student_code=number.value.trim();if(!/^[A-Za-zА-Яа-яЁё0-9_-]{3,30}$/.test(student_code)){status(out,'Введите номер из 3–30 букв, цифр, дефиса или подчёркивания.');return}
+ issue.disabled=true;result.hidden=true;copy.hidden=true;result.value='';status(out,'Создаём код…');
+ try{
+ const res=await fetch(BASE+'/functions/v1/issue-student-code',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({class_code:cls.value,student_code})});
+ const data=await res.json();if(!res.ok||!data.code)throw Error(data.error||'Не удалось создать код.');
+ result.value=data.code;result.hidden=false;copy.hidden=false;status(out,'Код готов для ученика '+data.student_code+'. Сохраните и передайте лично.');
+ }catch(e){status(out,e.message)}finally{issue.disabled=false}
+ });
+ box.append(elt('label','Класс'),cls,elt('label','Номер ученика'),number,issue,out,result,copy);return box;
+}
+async function studentLogin(raw,grade){
+ const credential=raw.replace(/[\s-]/g,'').toUpperCase();
+ if(!/^[0-9A-F]{24}$/.test(credential))throw Error('Введи личный код, который выдал учитель.');
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(credential))),b=>b.toString(16).padStart(2,'0')).join('');
+ const previous=session,previousMembers=members;
+ try{await login('s-'+digest.slice(0,48)+'@students.example.com','Aq!'+credential);if(!member(grade+'Г','student'))throw Error('Этот код не относится к твоему классу.');}
+ catch(e){session=previous;members=previousMembers;throw e}
+}
 function appendLogout(box){box.append(btn('Выйти из аккаунта',logout))}
 function assignmentId(){
  try{if(location.hash.startsWith('#lesson=')){const a=JSON.parse(decodeURIComponent(location.hash.slice(8)));if(uuid(a.cloudId))return a.cloudId}}catch{}
@@ -155,7 +180,7 @@ ocTeacher54=function(){
  oldTeacher();
  const allowed=members.filter(x=>x.member_role==='teacher').map(x=>x.class_code[0]);
  const select=by('ocGrade');for(const opt of Array.from(select.options))if(!allowed.includes(opt.value))opt.remove();
- const banner=elt('div');banner.className='ocBox';banner.append(elt('h3','Кабинет учителя'),elt('p','Вы вошли. Уроки и ответы сохраняются в защищённой базе.'));appendLogout(banner);root.prepend(banner);
+ const banner=elt('div');banner.className='ocBox';banner.append(elt('h3','Кабинет учителя'),elt('p','Вы вошли. Уроки и ответы сохраняются в защищённой базе.'));appendLogout(banner);root.prepend(banner);banner.after(codePanel());
  const inbox=elt('div');inbox.className='ocBox';inbox.id='cloudInbox';root.append(inbox);renderInbox();
 };
 ocMake54=async function(){
@@ -170,7 +195,7 @@ ocMake54=async function(){
  const when=a.date?new Date(a.date+'T'+(a.time||'09:00')+':00+05:00').toISOString():new Date().toISOString();
  const rows=await rest('assignments','select=id',{method:'POST',prefer:'return=representation',body:{class_code:a.grade+'Г',subject:a.subject,topic:a.topic,task:a.task,scheduled_at:when}});
  cloudId=rows[0].id;cloudAssignment=ocAssignment54;const href=ocLink54({...a,cloudId});link.value=href;
- message.value=message.value.replace(/Открыть задание: [^\n]+/,'Открыть задание: '+href).replace('Ответ отправьте учителю в личный чат.','Войдите в аккаунт ученика и нажмите «Отправить учителю».');
+ message.value=message.value.replace(/Открыть задание: [^\n]+/,'Открыть задание: '+href).replace('Ответ отправьте учителю в личный чат.','Введите личный код ученика и нажмите «Отправить учителю».');
  share.hidden=false;status(st,'Урок сохранён. Можно отправить ссылку родителям.');renderInbox();
  }catch(e){status(st,e.message);share.hidden=true}finally{if(makeButton)makeButton.disabled=false}
 };
@@ -208,32 +233,33 @@ ocStudent54=function(a){
  const shared=ocRead54();const id=(a===cloudAssignment?cloudId:null)||(shared&&a.grade===shared.grade&&a.topic===shared.topic&&a.subject===shared.subject&&a.task===shared.task?assignmentId():null);activeStudentId=id;
  if(!id)return;
  const code=by('ocCode'),target=by('ocResultBox');if(!code||!target)return;
+ const label=code.previousElementSibling;if(label)label.textContent='Личный код ученика';
+ code.type='password';code.maxLength=40;code.autocomplete='off';code.placeholder='Код от учителя';
+ const prep=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Подготовить ответ');if(prep)prep.remove();
  const box=elt('div');box.className='ocBox';target.before(box);
- function setup(){
- if(!session||!member(a.grade+'Г','student')){box.replaceChildren(authBox('student',setup));return}
- const m=member(a.grade+'Г','student');code.value=m.student_code||'';code.readOnly=true;
- box.replaceChildren(elt('p','Вход выполнен. Код: '+m.student_code));appendLogout(box);
- const b=btn('Отправить учителю',async()=>{
- const ans=by('ocAnswer').value.trim(),st=by('ocStudentStatus');
- if(!ans){status(st,'Сначала напиши ответ.');return}
- b.disabled=true;status(st,'Отправляем…');
+ const st=by('ocStudentStatus'),results=elt('div');
+ const b=btn('Отправить учителю',async()=>{const ans=by('ocAnswer').value.trim();if(!ans){status(st,'Сначала напиши ответ.');return}b.disabled=true;check.disabled=true;status(st,'Отправляем…');
  try{
+ await ensureStudent();
  const lessons=await rest('assignments','select=id,class_code,topic,subject,task,is_open&id=eq.'+id);
  const l=lessons[0];if(!l||!l.is_open||l.class_code!==a.grade+'Г')throw Error('Урок закрыт или недоступен.');
  if(l.topic!==a.topic||l.subject!==a.subject||l.task!==a.task)throw Error('Задание в ссылке отличается от сохранённого урока. Попроси новую ссылку.');
- await rest('submissions','',{method:'POST',prefer:'return=minimal',body:{assignment_id:id,class_code:l.class_code,student_code:m.student_code,answer:ans}});
+ const prior=await rest('submissions','select=id&assignment_id=eq.'+id);
+ if(prior.length){status(st,'Ответ уже отправлен учителю.');await myWork();return}
+ await rest('submissions','',{method:'POST',prefer:'return=minimal',body:{assignment_id:id,class_code:l.class_code,student_code:member(a.grade+'Г','student').student_code,answer:ans}});
  status(st,'Ответ успешно отправлен учителю!');await myWork();
- }catch(e){status(st,e.message)}finally{b.disabled=false}
+ }catch(e){status(st,e.message)}finally{b.disabled=false;check.disabled=false}
  });
- const results=elt('div');box.append(b,btn('Проверить оценку',myWork),results);
- async function myWork(){try{const rows=await rest('submissions','select=id,answer,submitted_at&assignment_id=eq.'+id+'&order=submitted_at.desc');const rev=await rest('reviews','select=submission_id,grade,comment');results.replaceChildren();for(const work of rows){const r=rev.find(x=>x.submission_id===work.id);results.append(elt('p',r?'Оценка: '+r.grade+(r.comment?' · '+r.comment:''):'Работа отправлена. Ожидает проверки.'))}}catch(e){results.textContent=e.message}}
- myWork();
- }
- setup();
+ async function ensureStudent(){if(!session||!member(a.grade+'Г','student')||code.value.trim()){await studentLogin(code.value,a.grade);code.value='';code.placeholder='Вход выполнен';code.readOnly=true;}}
+ async function myWork(){try{const rows=await rest('submissions','select=id,submitted_at&assignment_id=eq.'+id+'&order=submitted_at.desc');const rev=await rest('reviews','select=submission_id,grade,comment');results.replaceChildren();if(!rows.length)results.append(elt('p','Ответ пока не отправлен.'));for(const work of rows){const r=rev.find(x=>x.submission_id===work.id);results.append(elt('p',r?'Оценка: '+r.grade+(r.comment?' · '+r.comment:''):'Работа отправлена. Ожидает проверки.'))}}catch(e){results.textContent=e.message}}
+ const check=btn('Проверить оценку',async()=>{check.disabled=true;b.disabled=true;try{await ensureStudent();await myWork()}catch(e){status(st,e.message)}finally{check.disabled=false;b.disabled=false}});
+ const switchUser=btn('Сменить ученика',()=>{if(session&&members.some(x=>x.member_role==='student')){session=null;members=[]}code.readOnly=false;code.value='';code.placeholder='Код от учителя';results.replaceChildren();status(st,'');code.focus()});
+ if(session&&member(a.grade+'Г','student')){code.readOnly=true;code.placeholder='Вход выполнен';}
+ box.append(b,check,switchUser,results);
 };
 ocResult54=function(){
  oldResult();
- const id=activeStudentId;if(id&&by('ocResultBox')?.querySelector('.ocNotice'))by('ocResultBox').querySelector('.ocNotice').textContent='Ответ подготовлен. Чтобы учитель получил работу, нажми «Отправить учителю» выше.';
+ const id=activeStudentId;if(id&&by('ocResultBox')?.querySelector('.ocNotice'))by('ocResultBox').querySelector('.ocNotice').textContent='Чтобы учитель получил работу, нажми «Отправить учителю».';
 };
 // Initial shared-link rendering occurred before this script loaded.
 if(assignmentId()&&ocRead54()){ocAssignment54=ocRead54();ocOpen54('student')}
