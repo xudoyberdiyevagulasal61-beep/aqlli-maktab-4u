@@ -134,7 +134,7 @@ async function login(email,password){
  try{members=await rest('class_members','select=class_code,member_role,student_code');if(!members.length)throw Error('Аккаунт ещё не включён в класс. Обратитесь к учителю.')}
  catch(e){session=null;members=[];throw e}
 }
-function logout(){session=null;members=[];cloudId=null;ocOpen54('student')}
+function logout(){session=null;members=[];returnToStudentHome();}
 function authBox(role,after){
  const box=elt('div');box.className='ocBox';box.append(elt('h3',role==='teacher'?'Вход учителя':'Вход ученика'));
  const email=elt('input');email.type='email';email.placeholder='Электронная почта';email.autocomplete='username';
@@ -162,7 +162,7 @@ function codePanel(){
 }
 async function studentLogin(raw,grade){
  const credential=raw.replace(/[\s-]/g,'').toUpperCase();
- if(!/^[0-9A-F]{24}$/.test(credential))throw Error('Введи личный код, который выдал учитель.');
+ if(!/^[0-9A-F]{24}$/.test(credential))throw Error('Нужен личный код из 24 символов (цифры 0–9 и буквы A–F), а не номер ученика вроде 2G-01.');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(credential))),b=>b.toString(16).padStart(2,'0')).join('');
  const previous=session,previousMembers=members;
  try{await login('s-'+digest.slice(0,48)+'@students.example.com','Aq!'+credential);if(!member(grade+'Г','student'))throw Error('Этот код не относится к твоему классу.');}
@@ -226,15 +226,42 @@ async function renderInbox(){
  if(!a.length)list.append(elt('p','Создайте первый онлайн-урок.'));
  }catch(e){status(out,e.message)}
 }
+function returnToStudentHome(){
+ cloudId=null;cloudAssignment=null;activeStudentId=null;ocAssignment54=null;
+ if(location.hash.startsWith('#lesson='))history.replaceState(null,'',location.pathname+location.search);
+ ocOpen54('student');
+}
+function studentHome(root){
+ const box=elt('div');box.className='ocBox';box.append(elt('h3','Мои задания'),elt('p','Войди по личному коду, чтобы увидеть задания своего класса, отправить ответы и узнать оценки.'));
+ const st=elt('p');st.setAttribute('role','status');const list=elt('div');
+ async function loadLessons(){
+  status(st,'Загружаем уроки…');list.replaceChildren();
+  try{const rows=await rest('assignments','select=id,class_code,subject,topic,task,scheduled_at,is_open&is_open=eq.true&order=scheduled_at.desc');
+   if(!box.isConnected)return;status(st,rows.length?'Выбери задание:':'Пока нет открытых заданий.');
+   for(const l of rows){const b=btn(l.class_code+' · '+l.subject+' · '+l.topic,()=>{
+    const a={grade:l.class_code[0],subject:l.subject,topic:l.topic,task:l.task,date:'',time:'',video:'',resources:''};
+    cloudId=l.id;cloudAssignment=a;ocStudent54(a);
+   });list.append(b);}
+  }catch(e){status(st,e.message);if(!session&&box.isConnected){const retry=btn('Войти заново',returnToStudentHome);list.append(retry)}}
+ }
+ if(session&&members.some(m=>m.member_role==='student')){
+  box.append(btn('Обновить задания',loadLessons),btn('Выйти / сменить ученика',logout),st,list);root.prepend(box);loadLessons();return;
+ }
+ const grade=elt('select');for(const g of ['2','3']){const o=elt('option',g+' «Г»');o.value=g;grade.append(o)}
+ const code=elt('input');code.type='password';code.maxLength=80;code.autocomplete='off';code.placeholder='Личный код (24 символа)';code.setAttribute('aria-label','Личный код ученика');
+ const enter=btn('Войти и открыть задания',async()=>{enter.disabled=true;status(st,'Входим…');try{await studentLogin(code.value,grade.value);code.value='';returnToStudentHome()}catch(e){status(st,e.message)}finally{enter.disabled=false}});
+ code.addEventListener('keydown',e=>{if(e.key==='Enter'&&!enter.disabled)enter.click()});
+ box.append(elt('label','Класс'),grade,elt('label','Личный код от учителя'),code,enter,st,list);root.prepend(box);
+}
 ocStudent54=function(a){
  oldStudent(a);
  const root=by('ocContent');if(!root)return;
- if(!a){activeStudentId=null;return;}
+ if(!a){activeStudentId=null;studentHome(root);return;}
  const shared=ocRead54();const id=(a===cloudAssignment?cloudId:null)||(shared&&a.grade===shared.grade&&a.topic===shared.topic&&a.subject===shared.subject&&a.task===shared.task?assignmentId():null);activeStudentId=id;
- if(!id)return;
+ if(!id){const box=elt('div');box.className='ocBox';box.append(elt('p','Это задание без облачной ссылки. Чтобы отправить работу учителю, открой «Мои задания» и выбери сохранённый урок.'),btn('Мои задания',returnToStudentHome));root.prepend(box);return;}
  const code=by('ocCode'),target=by('ocResultBox');if(!code||!target)return;
  const label=code.previousElementSibling;if(label)label.textContent='Личный код ученика';
- code.type='password';code.maxLength=40;code.autocomplete='off';code.placeholder='Код от учителя';
+ code.type='password';code.maxLength=80;code.autocomplete='off';code.placeholder='Личный код (24 символа)';
  const prep=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Подготовить ответ');if(prep)prep.remove();
  const box=elt('div');box.className='ocBox';target.before(box);
  const st=by('ocStudentStatus'),results=elt('div');
@@ -248,14 +275,14 @@ ocStudent54=function(a){
  if(prior.length){status(st,'Ответ уже отправлен учителю.');await myWork();return}
  await rest('submissions','',{method:'POST',prefer:'return=minimal',body:{assignment_id:id,class_code:l.class_code,student_code:member(a.grade+'Г','student').student_code,answer:ans}});
  status(st,'Ответ успешно отправлен учителю!');await myWork();
- }catch(e){status(st,e.message)}finally{b.disabled=false;check.disabled=false}
+ }catch(e){status(st,e.message);if(!session){code.readOnly=false;code.placeholder='Личный код (24 символа)'}}finally{b.disabled=false;check.disabled=false}
  });
  async function ensureStudent(){if(!session||!member(a.grade+'Г','student')||code.value.trim()){await studentLogin(code.value,a.grade);code.value='';code.placeholder='Вход выполнен';code.readOnly=true;}}
  async function myWork(){try{const rows=await rest('submissions','select=id,submitted_at&assignment_id=eq.'+id+'&order=submitted_at.desc');const rev=await rest('reviews','select=submission_id,grade,comment');results.replaceChildren();if(!rows.length)results.append(elt('p','Ответ пока не отправлен.'));for(const work of rows){const r=rev.find(x=>x.submission_id===work.id);results.append(elt('p',r?'Оценка: '+r.grade+(r.comment?' · '+r.comment:''):'Работа отправлена. Ожидает проверки.'))}}catch(e){results.textContent=e.message}}
- const check=btn('Проверить оценку',async()=>{check.disabled=true;b.disabled=true;try{await ensureStudent();await myWork()}catch(e){status(st,e.message)}finally{check.disabled=false;b.disabled=false}});
- const switchUser=btn('Сменить ученика',()=>{if(session&&members.some(x=>x.member_role==='student')){session=null;members=[]}code.readOnly=false;code.value='';code.placeholder='Код от учителя';results.replaceChildren();status(st,'');code.focus()});
+ const check=btn('Проверить оценку',async()=>{check.disabled=true;b.disabled=true;try{await ensureStudent();await myWork()}catch(e){status(st,e.message);if(!session){code.readOnly=false;code.placeholder='Личный код (24 символа)'}}finally{check.disabled=false;b.disabled=false}});
+ const switchUser=btn('Сменить ученика',()=>{if(session&&members.some(x=>x.member_role==='student')){session=null;members=[]}code.readOnly=false;code.value='';code.placeholder='Личный код (24 символа)';by('ocAnswer').value='';results.replaceChildren();status(st,'');code.focus()});
  if(session&&member(a.grade+'Г','student')){code.readOnly=true;code.placeholder='Вход выполнен';}
- box.append(b,check,switchUser,results);
+ box.append(b,check,switchUser,btn('Мои задания',returnToStudentHome),results);
 };
 ocResult54=function(){
  oldResult();
