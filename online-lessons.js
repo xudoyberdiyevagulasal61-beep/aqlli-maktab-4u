@@ -131,10 +131,41 @@ const rest=(table,query='',opts={})=>api('/rest/v1/'+table+(query?'?'+query:''),
 async function login(email,password){
  const s=await api('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},unauth:true});
  session=s;
- try{members=await rest('class_members','select=class_code,member_role,student_code');if(!members.length)throw Error('Аккаунт ещё не включён в класс. Обратитесь к учителю.')}
+ try{members=await rest('class_members','select=class_code,member_role,student_code&user_id=eq.'+session.user.id);if(!members.length)throw Error('Аккаунт ещё не включён в класс. Обратитесь к учителю.')}
  catch(e){session=null;members=[];throw e}
 }
-function logout(){session=null;members=[];returnToStudentHome();}
+
+// Keep bearer tokens inside this closure. Only fixed operations are exported.
+window.schoolAccount6=Object.freeze({
+ roles:()=>members.map(m=>({...m})),
+ account:()=>session?.user?.id,
+ async enter(role,email,password,grade){
+  if(session)throw Error('Сначала выйдите из кабинета')
+  if(role==='student'&&!email)return studentLogin(password,grade)
+  if(role==='parent'){
+   const auth=await api('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},unauth:true})
+   session=auth
+   try{
+    const family=await rest('family6','select=student&limit=1')
+    if(!family.length)throw Error('Семейная связь не подтверждена')
+    members=[{member_role:'parent'}]
+   }catch(e){session=null;members=[];throw e}
+  }else{
+   await login(email,password)
+   if(!members.some(m=>m.member_role===role)){session=null;members=[];throw Error('Проверьте роль')}
+  }
+ },
+ async exit(){
+  const current=session
+  const pending=current?api('/auth/v1/logout?scope=local',{method:'POST'}).catch(()=>null):null
+  session=null;members=[];cloudId=null;cloudAssignment=null;activeStudentId=null;ocAssignment54=null
+  await pending
+ },
+ practice:body=>rest('practice6','',{method:'POST',body}),
+ recent:()=>rest('practice6','select=student,classroom,skill,correct,created_at&order=created_at.desc&limit=300'),
+ ai:body=>api('/functions/v1/school-ai',{method:'POST',body})
+})
+function logout(){window.schoolAccount6.exit();returnToStudentHome();}
 function authBox(role,after){
  const box=elt('div');box.className='ocBox';box.append(elt('h3',role==='teacher'?'Вход учителя':'Вход ученика'));
  const email=elt('input');email.type='email';email.placeholder='Электронная почта';email.autocomplete='username';

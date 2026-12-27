@@ -1,0 +1,68 @@
+
+body:not(.dark){background:#f5f5fb!important;color:#1e2144}
+body>header,body>main>#menu,body>main>#mission51,#onlineLaunch,.inside53 #six{display:none!important}
+body main{max-width:1120px;padding:0 4% 24px;margin:auto}
+#brand6,#six{font:16px/1.4 system-ui,sans-serif;text-align:left}
+#brand6{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:18px 4%;max-width:1120px;margin:auto}
+#brand6 strong{letter-spacing:-.5px;font-size:clamp(14px,3vw,21px)}
+#brand6 i{background:#5143de;color:white;padding:6px 10px;border-radius:12px;font-style:normal}
+#brand6 small{color:#5043cb;background:#e6e3ff;padding:6px 10px;border-radius:20px;font-weight:bold}
+body>nav{background:transparent;box-shadow:none;padding:0 0 12px;position:static;display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+body>nav button{margin:0;padding:8px 11px;font-size:14px;min-height:40px;border-radius:12px}
+#six *{box-sizing:border-box}
+#six button{margin:0;min-height:46px;box-shadow:none;font:inherit;font-weight:650;border:none;text-align:left;border-radius:16px;color:#21224a;background:white;padding:12px;cursor:pointer}
+#six button:hover{transform:translateY(-2px);box-shadow:0 6px 14px #18245119}
+#six .space6{overflow:hidden;position:relative;background:radial-gradient(circle at 81% 45%,#7250e6,transparent 42%),linear-gradient(120deg,#141449,#3331a0);padding:5%;border-radius:28px;color:white;isolation:isolate}
+.space6 svg{position:absolute;width:48%;height:100%;right:0;top:0;z-index:-1}
+.space6 b{color:#91f5f3;letter-spacing:2px;font-size:.76em}
+#six h1{font-size:clamp(26px,4.5vw,54px);color:white;text-align:left;line-height:1.08;margin:16px 0 24px;max-width:60%;letter-spacing:-.04em;text-shadow:none}
+#six .space6 button{background:#b7ff93;padding:13px 20px;border-radius:30px}
+#six .short6,#six .catalog6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 24px}
+#six .short6 button{background:#e4deff;padding:18px}
+#six .short6 button:nth-child(2){background:#ffebc4}
+#six .short6 button:last-child{background:#ccf4eb}
+#six small{display:block;font-size:.82em;font-weight:450;margin-top:4px;opacity:.85}
+#six .tabs6{display:flex;gap:6px;flex-wrap:wrap}
+#six .tabs6 button{font-size:.92em}
+#six .tabs6 [aria-pressed=true]{background:#5143de;color:white}
+#six .catalog6 button{overflow:hidden;padding:0 0 16px;display:flex;flex-direction:column;gap:5px}
+.catalog6 img{width:100%;aspect-ratio:3;object-fit:cover}
+#six .catalog6 span,#six .catalog6 small{margin:6px 14px 0}
+#six .catalog6 em{font:600 .83em system-ui;color:#5343cf;margin:6px 14px 0}
+#six input{width:100%;margin:15px 0 0;padding:13px;border:1px solid #c5c6df;border-radius:14px;font-size:16px}
+#six .count6{margin:12px 0;font-weight:bold}
+#panel audio{width:100%;max-width:580px;margin:12px auto;display:block}
+#panel .record6{background:#edf3ff;color:#142552;padding:16px;margin:10px auto;border-radius:18px}
+#math6 input{max-width:95px;font-size:21px}
+.large #six{font-size:19px}
+@media(max-width:720px){
+#six .catalog6{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#six .short6{grid-template-columns:1fr 1fr;gap:9px}
+#six .short6 button{padding:13px;font-size:.92em}
+#six .short6 button:last-child{grid-column:1/-1}
+#six .short6 button:last-child small{display:inline;margin-left:8px}
+#six h1{max-width:68%}
+.space6 svg{right:-7%;width:51%}
+#six .catalog6 button{font-size:.92em;overflow-wrap:anywhere}
+#six .catalog6 img{aspect-ratio:2}
+#six .tabs6 button{padding:9px}
+}
+@media(max-width:359px){#six .catalog6{grid-template-columns:1fr}}
+
+.hub6{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:9px;margin:18px 0}
+#six .hub6 button{border:1px solid #b9c2e2;text-align:center;font-size:.94em}
+#six .hub6 button[aria-pressed=true]{background:#18395b;color:white}
+#panel :is(button,select,input){min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.desk6,.lab6{max-width:720px;margin:12px auto;overflow-wrap:anywhere}
+#panel .desk6 :is(select,input,textarea),.lab6 label{display:block;width:100%;box-sizing:border-box;margin:12px auto;padding:12px;font-size:1rem}
+.desk6 textarea{min-height:140px}
+.answer6{white-space:pre-wrap;text-align:start}
+.lab6 input{display:block;width:100%}
+.tank6{height:200px;border:2px solid #308496;border-top:none;background:linear-gradient(transparent 60px,#67c9ec 60px,#277ccc);position:relative;border-radius:0 0 20px 20px}
+.tank6 div{position:absolute;left:calc(50% - 24px);width:48px;height:48px;background:#ffc45a;border-radius:8px;transition:top .35s}
+#notice6{position:fixed;bottom:12px;left:5%;width:90%;background:#142753;color:white;padding:12px;box-sizing:border-box;z-index:2000}
+body.easy6 :is(main,button,p,small,label,input,select){font-size:20px!important;line-height:1.7!important;letter-spacing:.04em}
+body.easy6 *,body.easy6{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+:focus-visible{outline:4px solid #e58914!important;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,html{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:480px){body main{padding:0 10px 18px}#panel{padding:10px}#six .hub6{grid-template-columns:1fr 1fr}#six button{overflow-wrap:anywhere}#six .hub6 button{padding:8px;font-size:.88em}.desk6 button{width:100%}}
