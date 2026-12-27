@@ -57,8 +57,8 @@ function choose(options,label){
  options.forEach(([v,t])=>list.add(new Option(t,v)))
  return list
 }
-let mic,utterance
-function silence6(){mic?.abort();mic=null;window.speechSynthesis?.cancel()}
+let mic
+function silence6(){mic?.abort();mic=null;stopReading6()}
 function notice6(msg){
  let n=$('notice6')
  if(!n){n=node('div');n.id='notice6';n.setAttribute('role','status');document.body.append(n)}
@@ -66,21 +66,6 @@ function notice6(msg){
  setTimeout(()=>{if(n.textContent===msg)n.remove()},6500)
 }
 const locale6=()=>['uz-UZ','ru-RU','en-US'][lang]
-speak=speak4=function(text,n=lang){
- silence6()
- const engine=window.speechSynthesis
- const fail=()=>notice6(T('Bu tilda ovoz yo‘q','Озвучивание на этом языке недоступно','Speech unavailable for this language'))
- if(!engine||!window.SpeechSynthesisUtterance)return fail()
- const code=['uz-UZ','ru-RU','en-US'][n]||locale6()
- const u=utterance=new SpeechSynthesisUtterance(String(text))
- u.lang=code;u.rate=document.body.classList.contains('easy6')?.7:.9
- const voices=engine.getVoices()
- const v=voices.find(x=>x.lang===code)||voices.find(x=>x.lang.toLowerCase().startsWith(code.slice(0,2)))
- if(voices.length&&!v)return fail()
- if(v)u.voice=v
- u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))fail()}
- try{engine.resume();engine.speak(u)}catch{fail()}
-}
 function voice6(){
  const Rec=window.SpeechRecognition||window.webkitSpeechRecognition
  const commands=[
